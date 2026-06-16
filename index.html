@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ERP System - Auftragsübersicht</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Supabase Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- PDF Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <img src="mock/Logoohneschrift.png" alt="Firmenlogo" class="logo">
+            <h1>ERP System - Auftragsübersicht</h1>
+        </header>
+
+        <div class="actions">
+            <button id="newCustomerBtn" class="btn btn-primary">+ Neuer Kunde/Auftrag</button>
+        </div>
+
+        <div class="filter-section">
+            <label>Filter nach Phase:</label>
+            <select id="phaseFilter">
+                <option value="all">Alle</option>
+                <option value="angebot">Angebot</option>
+                <option value="auftragsbestätigung">Auftragsbestätigung</option>
+                <option value="rechnung">Rechnung</option>
+                <option value="abgeschlossen">Abgeschlossen</option>
+            </select>
+        </div>
+
+        <table class="customer-table">
+            <thead>
+                <tr>
+                    <th>Kundennummer</th>
+                    <th>Kundenname</th>
+                    <th>Firma</th>
+                    <th>Auftragsdatum</th>
+                    <th>Phase</th>
+                    <th>Betrag (€)</th>
+                    <th>Aktionen</th>
+                </tr>
+            </thead>
+            <tbody id="customerTableBody">
+                <!-- Wird dynamisch gefüllt -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Modal für neuen Kunden/Auftrag -->
+    <div id="customerModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="modalTitle">Neuer Kunde/Auftrag</h2>
+            
+            <form id="customerForm">
+                <div class="form-section">
+                    <h3>Kundendaten</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Firmenname:</label>
+                            <input type="text" id="company" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Ansprechpartner:</label>
+                            <input type="text" id="contactPerson" required>
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>E-Mail:</label>
+                            <input type="email" id="email" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Telefon:</label>
+                            <input type="tel" id="phone">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group full-width">
+                            <label>Adresse:</label>
+                            <input type="text" id="address" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>PLZ:</label>
+                            <input type="text" id="zip" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Stadt:</label>
+                            <input type="text" id="city" required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>Auftragsdaten</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Auftragsbeschreibung:</label>
+                            <textarea id="description" rows="3" required></textarea>
+                        </div>
+                    </div>
+
+                    <div id="itemsSection">
+                        <h4>Positionen</h4>
+                        <div id="itemsList"></div>
+                        <button type="button" id="addItemBtn" class="btn btn-secondary">+ Position hinzufügen</button>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Nettobetrag (€):</label>
+                            <input type="number" id="totalAmount" step="0.01" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label>MwSt. 19% (€):</label>
+                            <input type="number" id="vatAmount" step="0.01" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label>Bruttobetrag (€):</label>
+                            <input type="number" id="totalAmountGross" step="0.01" readonly style="font-weight: 600; background: #f0fdf4;">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Speichern & Angebot erstellen</button>
+                    <button type="button" class="btn btn-cancel" id="cancelBtn">Abbrechen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal für Aktionen -->
+    <div id="actionModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="actionModalTitle">Auftrag verwalten</h2>
+            
+            <div id="actionContent">
+                <div class="action-buttons">
+                    <button class="btn btn-action" id="viewDetailsBtn">📋 Details anzeigen</button>
+                    <button class="btn btn-action" id="previewDocBtn">👁️ Dokument Vorschau & Download</button>
+                    <button class="btn btn-action" id="nextPhaseBtn">➡️ Nächste Phase</button>
+                    <button class="btn btn-action btn-danger" id="deleteOrderBtn">🗑️ Auftrag löschen</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal für PDF Vorschau -->
+    <div id="pdfPreviewModal" class="modal">
+        <div class="modal-content" style="max-width: 1000px;">
+            <span class="close" id="closePdfPreview">&times;</span>
+            
+            <div class="pdf-preview-container">
+                <div class="pdf-preview-header">
+                    <h3 id="pdfPreviewTitle">Dokument Vorschau</h3>
+                    <div class="pdf-preview-actions">
+                        <button class="btn btn-primary" id="downloadPdfBtn">⬇️ Als PDF downloaden</button>
+                    </div>
+                </div>
+                
+                <div class="pdf-content" id="pdfContent">
+                    <!-- PDF Inhalt wird hier generiert -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
